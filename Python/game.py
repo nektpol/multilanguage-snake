@@ -1,67 +1,123 @@
 import pygame,sys,random
 from pygame.math import Vector2
 
+CELL_SIZE = 40
+CELL_NUM = 20
+
 def getIntPosition(x):
     return int(x*CELL_SIZE)
 
-
 class FRUIT:
     def __init__(self):
-        self.x = random.randint(0, CELL_NUM - 1)
-        self.y = random.randint(0, CELL_NUM - 1)
-        self.pos = Vector2(self.x, self.y)
+        self.randomize()  # Initialize the fruit's position randomly
 
     def draw_fruit(self):
         fruit_rect = pygame.Rect(getIntPosition(self.pos.x), getIntPosition(self.pos.y), CELL_SIZE, CELL_SIZE)
         pygame.draw.rect(screen, "red", fruit_rect)
 
+    def randomize(self):
+        self.x = random.randint(0, CELL_NUM - 1)
+        self.y = random.randint(0, CELL_NUM - 1)
+        self.pos = Vector2(self.x, self.y)
+
+class SNAKE:
+    def __init__(self):
+        self.body = [Vector2(5, 10), Vector2(4, 10), Vector2(3, 10)]
+        self.direction = Vector2(1, 0)
+        self.new_block = False
+
+    def draw_snake(self):
+        for block in self.body:
+            block_rect = pygame.Rect(getIntPosition(block.x), getIntPosition(block.y), CELL_SIZE, CELL_SIZE)
+            pygame.draw.rect(screen, "green", block_rect)
+
+    def move_snake(self):
+        if self.new_block:
+            body_copy = self.body[:]  # Copy the entire body
+            body_copy.insert(0, body_copy[0] + self.direction)  # Add new head based on the current direction
+            self.body = body_copy[:]  # Update the body with the new positions
+            self.new_block = False  # Reset the new_block flag
+        else:
+            body_copy = self.body[:-1]  # Copy the body except the last segment
+            body_copy.insert(0, body_copy[0] + self.direction)  # Add new head based on the current direction
+            self.body = body_copy[:]  # Update the body with the new positions
+
+    def add_block(self):
+        self.new_block = True
+
+class MAIN:
+    def __init__(self):
+        self.snake = SNAKE()
+        self.fruit = FRUIT()
+
+    def update(self):
+        self.snake.move_snake()
+        self.check_collision()
+        self.check_fail()
+
+    def draw_elements(self):
+        self.fruit.draw_fruit()
+        self.snake.draw_snake()
+
+    def check_collision(self):
+        # Check if the snake has eaten the fruit
+        if self.fruit.pos == self.snake.body[0]:
+            self.fruit.randomize()  # Move the fruit to a new random position
+            self.snake.add_block()  # Add a new block to the snake's body
+
+    def check_fail(self):
+        # Check if the snake has collided with the walls
+        if not (0 <= self.snake.body[0].x < CELL_NUM) or not (0 <= self.snake.body[0].y < CELL_NUM):
+            self.game_over()
+
+        # Check if the snake has collided with itself
+        for block in self.snake.body[1:]:
+            if block == self.snake.body[0]:
+                self.game_over()
+
+    def game_over(self):
+        print("Game Over!")
+        pygame.quit()
+        sys.exit()
+
+main_game = MAIN()  # Create an instance of the MAIN class
+
 #Pygame setup
 pygame.init()
-CELL_SIZE = 40
-CELL_NUM = 20
+
 screen = pygame.display.set_mode((CELL_SIZE * CELL_NUM, CELL_SIZE * CELL_NUM))
 pygame.display.set_caption("Snake Game")
 clock = pygame.time.Clock()
 running = True
 
-fruit = FRUIT()  # Create a fruit instance
-
 dt = 0
-player_pos = pygame.Vector2(screen.get_width() // 2, screen.get_height() // 2)
-player_speed = 300  # pixels per second
+
+SCREEN_UPDATE = pygame.USEREVENT
+pygame.time.set_timer(SCREEN_UPDATE, 150)  # Set a timer to trigger the SCREEN_UPDATE event every 150 milliseconds
 
 while running:
     # pygame.quit() event means that the user clicked the X to close the window
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
-
-    
+        if event.type == SCREEN_UPDATE:
+            main_game.update()  # Update the game state (move the snake)
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_UP:
+                if main_game.snake.direction.y != 1:  # Prevent the snake from reversing direction
+                    main_game.snake.direction = Vector2(0, -1)
+            if event.key == pygame.K_DOWN:
+                if main_game.snake.direction.y != -1:  # Prevent the snake from reversing direction
+                    main_game.snake.direction = Vector2(0, 1)
+            if event.key == pygame.K_LEFT:
+                if main_game.snake.direction.x != 1:  # Prevent the snake from reversing direction
+                    main_game.snake.direction = Vector2(-1, 0)
+            if event.key == pygame.K_RIGHT:
+                if main_game.snake.direction.x != -1:  # Prevent the snake from reversing direction
+                    main_game.snake.direction = Vector2(1, 0)
 
     screen.fill("brown")  # Clear the screen with brown
-
-    # RENDER OUR GAME
-    # pygame.draw.circle(screen, "green", player_pos, 20)  # Draw the player as a green circle
-
-    # Move player with WASD keys
-    keys = pygame.key.get_pressed()
-    movement = pygame.Vector2(0, 0)
-    if keys[pygame.K_w]:
-        movement.y -= 1
-    if keys[pygame.K_s]:
-        movement.y += 1
-    if keys[pygame.K_a]:
-        movement.x -= 1
-    if keys[pygame.K_d]:
-        movement.x += 1
-
-    if movement.length() > 0:
-        movement = movement.normalize() * player_speed * dt
-        player_pos += movement
-
-
-    fruit.draw_fruit()  # Draw the fruit
-
+    main_game.draw_elements()  # Draw the fruit and snake
 
     pygame.display.flip()  # Update the display
 
